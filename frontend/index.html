@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mutzolka — Sight Reading</title>
+  <link rel="stylesheet" href="/static/styles/theme.css">
+</head>
+<body>
+  <header class="control-bar">
+    <div class="brand">mutzolka <span>local sight reading</span></div>
+    <label>Mode <select id="mode"><option value="training_general">Pure Training</option><option value="song_practice">Song Practice</option></select></label>
+    <label>Hand <select id="hand-mode"><option value="treble">RH</option><option value="bass">LH</option><option value="grand_stave">Both</option></select></label>
+    <label>Source <select id="source"><option value="midi">🎹 USB MIDI</option><option value="mic">🎙 Mic (experimental)</option></select></label>
+    <label>BPM <input id="bpm" type="range" min="40" max="165" value="40"><output id="bpm-output">40</output></label>
+    <button id="start">Start</button><button id="pause" disabled>Pause</button>
+  </header>
+  <main>
+    <section class="options-row" id="training-options" aria-label="Exercise options">
+      <label>Scale <select id="opt-scale"><option value="">Auto (my level)</option></select></label>
+      <label>Different notes <select id="opt-count"><option value="">Auto (my level)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7 (whole scale)</option></select></label>
+      <label>Octaves <select id="opt-octaves"></select></label>
+      <label>Played together <select id="opt-together"><option value="1">1 (single notes)</option><option value="2">2</option><option value="3">3 (chords)</option><option value="4">4</option></select></label>
+      <fieldset class="choices" id="opt-values"><legend>Note values</legend><label><input type="checkbox" value="4">Whole</label><label><input type="checkbox" value="2">Half</label><label><input type="checkbox" value="1">Quarter</label><label><input type="checkbox" value="0.5">Eighth</label></fieldset>
+      <label>Rests <select id="opt-rests"><option value="">Off</option><option value="on">On</option></select></label>
+      <output id="opt-summary" aria-live="polite"></output>
+    </section>
+    <section class="options-row" id="song-options" aria-label="Song options" hidden>
+      <label>Song <select id="song-select"></select></label>
+      <button id="song-load" type="button">Load file…</button>
+      <button id="song-reproduce" type="button" aria-pressed="false">🔈 Reproduce notes: off</button>
+      <label>Display notes <select id="song-labels"><option value="alphabetical">Alphabetical (C4)</option><option value="solfege">Solfège (Do 4)</option><option value="none">No note display</option></select></label>
+    </section>
+    <section class="reference" aria-label="Musical reference"><span id="clef">𝄞 Treble</span><span id="key">C Major</span><span id="meter">4/4</span><strong><span id="live-bpm">40</span> BPM</strong><span id="difficulty-label">Level 1 · ±180ms</span><span id="source-status">Choose an input source, then start.</span><button id="microphone-test" type="button">Test microphone</button><output id="microphone-result" aria-live="polite"></output></section>
+    <section class="stage">
+      <canvas id="treadmill" width="1400" height="390" aria-label="Sight reading treadmill"></canvas>
+      <div id="count-in" hidden>4</div>
+      <button id="stop" class="stop-session" type="button" disabled>Stop session</button>
+    </section>
+    <section class="utility-row">
+      <div class="drop-zone" id="drop-zone">Drop a score (PDF, picture or MusicXML) or <input id="score-file" type="file" accept="image/*,.heic,.heif,.webp,.avif,.pdf,.musicxml,.xml,.mxl" multiple hidden><button id="browse" type="button">browse</button></div>
+      <p id="song-status">Procedural exercise active</p>
+    </section>
+    <section class="dock">
+      <div><small>TIME</small><output id="time">00:00</output></div><div><small>ACCURACY</small><output id="accuracy">—</output></div><div><small>PRECISION</small><output id="precision">—</output></div>
+      <p id="coach">Start when ready. USB MIDI gives the most reliable feedback.</p>
+    </section>
+  </main>
+  <dialog id="mic-dialog" class="mic-dialog" aria-labelledby="mic-dialog-title">
+    <header><h2 id="mic-dialog-title">Microphone test</h2><button id="mic-dialog-close" type="button" aria-label="Close microphone test">✕</button></header>
+    <p id="mic-device" class="mic-device">Starting microphone…</p>
+    <div class="mic-level" aria-label="Input level">
+      <div class="mic-level-track"><div id="mic-level-fill" class="mic-level-fill"></div><div id="mic-level-peak" class="mic-level-peak"></div><div id="mic-level-threshold" class="mic-level-threshold" title="Detection threshold"></div></div>
+      <div class="mic-level-scale"><span>silent</span><span id="mic-threshold-label" class="mic-threshold-label">▲ detection threshold</span><span>loud</span></div>
+    </div>
+    <div class="mic-reading">
+      <div><small>MAIN NOTE</small><output id="mic-main-note">—</output><span id="mic-main-freq"></span></div>
+      <div><small>NOTES HEARD</small><output id="mic-notes">—</output></div>
+    </div>
+    <div id="mic-keyboard" class="mic-keyboard" aria-hidden="true"></div>
+    <p id="mic-verdict" class="mic-verdict" aria-live="polite">Play a note on the piano.</p>
+    <p class="mic-hint">Single-note practice scores the main note. When "Played together" is 2 or more, the notes heard are scored.</p>
+  </dialog>
+  <dialog id="import-dialog" class="mic-dialog import-dialog" aria-labelledby="import-title">
+    <header><h2 id="import-title">Load a song</h2><button id="import-close" type="button" aria-label="Close">✕</button></header>
+    <p id="import-status" aria-live="polite"></p>
+    <progress id="import-progress"></progress>
+    <form id="import-form" hidden>
+      <label for="import-name">Song name</label>
+      <input id="import-name" type="text" maxlength="180" autocomplete="off" required>
+      <p id="import-info" class="mic-device"></p>
+      <div class="import-actions"><button id="import-listen" type="button">▶ Listen</button><button id="import-save" type="submit">Save</button></div>
+    </form>
+    <p id="import-error" class="mic-verdict bad" role="alert"></p>
+    <button id="import-cancel" type="button">Cancel</button>
+  </dialog>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
