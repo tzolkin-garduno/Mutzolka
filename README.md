@@ -39,11 +39,21 @@ make the environment reproducible.
 
 ## Home and graphic identity
 
-The app opens on a home screen with Octave, the Mutzolka mascot, and a card for
-each mode. The mascot and wordmark in the score board's header lead back home;
+The app opens on a home screen where Octave, the Mutzolka mascot, waves and asks
+for your name, then greets you by it. Below are cards for Pure Training, Song
+Practice and Progress. The mascot and wordmark in the score board's header lead back home;
 the browser's Back button works too. Leaving the score board pauses a session, it
 does not end it. The images used by the app are copies in `frontend/brand/`; the
 full asset pack and its colours are in `graphic_identity/`.
+
+## Progress
+
+Progress shows a table of every song and practice in which notes were scored:
+date, mode, song or exercise, hands, BPM at the start, time, notes on time,
+accuracy and precision (average distance from the beat; smaller is better). It can
+be filtered by mode and sorted by any column; the totals above it follow the filter.
+Song and exercise names and BPM are saved from 21 December 2026 on, so older
+sessions show "not saved" there.
 
 ## Training options
 

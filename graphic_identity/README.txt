@@ -8,6 +8,9 @@ Mascot: Octave, the purple octopus
 Mutzolka is a piano sight-reading practice app featuring scrolling musical
 scores on a grand staff, configurable tempo (BPM), scales and other practice
 parameters, and performance feedback on note accuracy and precision.
+The Pure Training tab supports focused note-reading drills with a
+metronome; the Score Board tab displays practice results and progress.
+The Welcome view greets the user and prompts them to enter their name.
 
 Octave represents musical fluency and the coordination needed to turn
 written notes into sound. The mascot has a minimalist purple silhouette,
@@ -23,6 +26,7 @@ graphic_identity/
     front/                  Front-facing Octave compositions
     side/                   Side-facing Octave compositions
     gif/                    Swimming poses, frames and animation
+    extra_mascot_views/     Pure Training, Score Board and Welcome variants
     mutzolka_preview.png    Overview of the original static asset pack
 
 All named asset pairs are provided as .png and .svg unless stated
@@ -149,7 +153,44 @@ restarts. The standalone contracted and umbrella references are retained
 separately from their aligned animation-frame versions.
 
 
-5. COLOURS AND TYPOGRAPHY
+5. EXTRA MASCOT VIEWS
+=====================
+
+Directory: extra_mascot_views/
+
+Base filename                       Dimensions (px)   App tab
+----------------------------------  ---------------   -------------------
+octave_pure_training                 1024 x 1024      Pure Training
+octave_progress                      1024 x 1024      Score Board
+octave_welcome                       1024 x 1024      Welcome
+
+Pure Training
+    Octave holds a traditional mechanical metronome with two arms,
+    gripping the upper side and supporting the base. This variant
+    symbolizes focused note recognition, tempo and disciplined practice.
+
+Score Board
+    Octave studies a compact performance chart with rising bars and an
+    ascending arrow. The mantle tilts toward the chart, the eyes are
+    wider, and the arms curl into compact spirals. This variant represents
+    curiosity, evaluation and progress over time.
+
+Welcome
+    Octave greets the user with a subtle smile and one raised, stair-
+    shaped waving arm with an upward-pointing rounded tip. Two motion
+    marks sit to the right of that tip; the seven remaining arms form
+    independent resting coils, each with a single tip. This variant is
+    intended for the name-entry and initial greeting view, distinct from
+    the keyboard-based welcome compositions in front/ and side/.
+
+All three views retain the musical mantle, solid dark eyes, tapered arms and
+minimalist visual language of the original mascot. They contain no wordmark
+or tagline. Each is supplied as a matching PNG and true vector SVG, with
+a purple mascot (#6A1F9F) on an opaque dark background (#100C21).
+Use the assets as tab illustrations, section icons or onboarding artwork.
+
+
+6. COLOURS AND TYPOGRAPHY
 =========================
 
 Static brand and mascot compositions:
@@ -172,7 +213,7 @@ Typography: Inter Bold, converted to vector outlines in the static SVGs.
 No font installation is required to display the supplied logos.
 
 
-6. FILE FORMATS AND INTEGRATION
+7. FILE FORMATS AND INTEGRATION
 ===============================
 
 SVG
@@ -187,29 +228,30 @@ GIF
     Ready-to-use animated raster asset. Use the existing playback sequence
     for the swimming mascot or the individual frames for custom playback.
 
-Original thumbnails use an opaque dark background. The transparent
-thumbnail variants and other static layouts have transparent space around
-their artwork, while the eyes and musical
+Original thumbnails and the extra mascot views use an opaque dark
+background. The transparent thumbnail variants and other static layouts
+have transparent space around their artwork, while the eyes and musical
 cutaway retain a dark fill. The swimming animation and its source frames
-use an opaque dark background. Use the wordmark and tagline over a dark
+also use an opaque dark background. Use the wordmark and tagline over a dark
 surface to preserve contrast.
 
 The root preview is an overview of the original static asset pack, not a
-complete preview of the later stacked wordmark, transparent thumbnails
-and animation additions.
+complete preview of the later stacked wordmark, transparent thumbnails,
+extra mascot views and animation additions.
 The GIF preview is a separate contact sheet in gif/.
 
 
-7. INVENTORY
+8. INVENTORY
 ============
 
     brand/               6 image files (3 PNG + 3 SVG)
     front/              12 image files (6 PNG + 6 SVG)
     side/               12 image files (6 PNG + 6 SVG)
     gif/                26 image files (13 PNG + 12 SVG + 1 GIF)
+    extra_mascot_views/   6 image files (3 PNG + 3 SVG)
     root                 1 preview PNG
 
-    Total:              57 image files
+    Total:              63 image files
                         2 README.txt documents
                         (excluding .DS_Store files)
 

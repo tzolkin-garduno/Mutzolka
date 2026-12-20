@@ -22,6 +22,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    display_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     placement_completed: Mapped[bool] = mapped_column(default=False)
     total_time_played_sec: Mapped[int] = mapped_column(Integer, default=0)
     total_songs_played: Mapped[int] = mapped_column(Integer, default=0)
@@ -41,6 +42,8 @@ class PracticeSession(Base):
     modality: Mapped[str] = mapped_column(String(32))
     focus_ability: Mapped[str | None] = mapped_column(String(32), nullable=True)
     hand_mode: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    tempo_bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration_sec: Mapped[int] = mapped_column(Integer, default=0)
     notes_attempted: Mapped[int] = mapped_column(Integer, default=0)
     notes_hit: Mapped[int] = mapped_column(Integer, default=0)

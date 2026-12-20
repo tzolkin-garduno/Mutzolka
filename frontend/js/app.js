@@ -12,7 +12,7 @@ const ui = Object.fromEntries(["mode", "hand-mode", "source", "bpm", "bpm-output
 const OCTAVE_CHOICES = { treble: ["3", "4", "5", "3-4", "4-5", "3-5"], bass: ["2", "3", "2-3"], grand_stave: ["2", "3", "4", "2-3", "3-4", "2-4"] };
 const optionControls = [ui["opt-scale"], ui["opt-count"], ui["opt-octaves"], ui["opt-together"], ui["opt-rests"], ...ui["opt-values"].querySelectorAll("input")];
 const renderer = new TreadmillRenderer(ui.treadmill);
-const state = { user: null, sessionId: null, exercise: null, startedAt: 0, pausedAt: 0, elapsedBeforePause: 0, clockOffset: 0, playing: false, countIn: false, microphoneTesting: false, events: [], lastEvaluationMeasure: -1, trainingParams: { tempo_bpm: 40, scale: "C Major", note_range: ["C4", "E4"], max_polyphony: 1, rhythmic_subdivision: "quarter", timing_tolerance_ms: 180, skill_levels: { tempo: 1, note_reading: 1, scales: 1, chords: 1, grand_stave: 1 }, steady_nudges: 0, low_accuracy_windows: 0 } };
+const state = { view: "home", user: null, sessionId: null, exercise: null, startedAt: 0, pausedAt: 0, elapsedBeforePause: 0, clockOffset: 0, playing: false, countIn: false, microphoneTesting: false, events: [], lastEvaluationMeasure: -1, trainingParams: { tempo_bpm: 40, scale: "C Major", note_range: ["C4", "E4"], max_polyphony: 1, rhythmic_subdivision: "quarter", timing_tolerance_ms: 180, skill_levels: { tempo: 1, note_reading: 1, scales: 1, chords: 1, grand_stave: 1 }, steady_nudges: 0, low_accuracy_windows: 0 } };
 const audio = new AudioEngine(handlePlayedNote, (frame) => micTest.frame(frame));
 const micTest = new MicTestDialog(audio, { onClose: () => {
   state.microphoneTesting = false;
@@ -36,13 +36,30 @@ function api(path, options = {}) {
   });
 }
 
-async function ensureSession() {
+async function ensureUser() {
   if (!state.user) state.user = await api("/api/users", { method: "POST", body: JSON.stringify({ username: "local-player" }) });
+  return state.user;
+}
+
+async function ensureSession() {
+  await ensureUser();
   state.trainingParams = await api(`/api/curriculum/baseline?hand_mode=${encodeURIComponent(ui["hand-mode"].value)}&user_id=${state.user.id}`);
   // A tempo the player picked wins over the one suggested for their level.
   if (!inSongMode()) ui.bpm.value = state.chosenBpm ?? state.trainingParams.tempo_bpm;
   ui["bpm-output"].textContent = ui.bpm.value;
-  const session = await api("/api/sessions", { method: "POST", body: JSON.stringify({ user_id: state.user.id, modality: ui.mode.value, hand_mode: ui["hand-mode"].value }) });
+}
+
+/** Name shown in Progress: the song, or the exercise's key and chosen options. */
+function sessionTitle() {
+  if (inSongMode()) return state.exercise.song?.title || "Song";
+  const { values, rests } = readOptions();
+  const names = { 4: "whole", 2: "half", 1: "quarter", 0.5: "eighth" };
+  const extras = [values.length ? values.map((value) => names[value]).join(", ") + " notes" : "", rests ? "rests" : ""].filter(Boolean);
+  return [state.exercise.key, ...extras].join(" · ");
+}
+
+async function createSession() {
+  const session = await api("/api/sessions", { method: "POST", body: JSON.stringify({ user_id: state.user.id, modality: ui.mode.value, hand_mode: ui["hand-mode"].value, title: sessionTitle(), tempo_bpm: Number(ui.bpm.value) }) });
   state.sessionId = session.id;
 }
 
@@ -74,6 +91,7 @@ async function start() {
     }
     if (!state.sessionId) await ensureSession();
     if (ui.mode.value === "training_general") loadProcedural();
+    if (!state.sessionId) await createSession();
     syncControls();
     await countInThenPlay();
   } catch (error) { ui["source-status"].textContent = error.message; syncControls(); }
@@ -244,9 +262,11 @@ function syncControls() {
   const optionsLocked = sessionActive || inputTestActive;
   el("opt-values-menu").classList.toggle("disabled", optionsLocked);
   if (optionsLocked) el("opt-values-menu").open = false;
-  document.querySelectorAll(".mode-switch button").forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.mode === ui.mode.value));
-    button.disabled = ui.mode.disabled;
+  document.querySelectorAll(".control-bar .mode-switch button").forEach((button) => {
+    const current = button.dataset.view ? state.view === button.dataset.view : state.view === "board" && button.dataset.mode === ui.mode.value;
+    button.setAttribute("aria-pressed", String(current));
+    // During a session only the other mode is locked: Progress and the way back stay open.
+    button.disabled = Boolean(button.dataset.mode) && button.dataset.mode !== ui.mode.value && ui.mode.disabled;
   });
   ui.bpm.min = inSongMode() ? 20 : 40; // Learning a song often starts very slowly.
 }
@@ -406,10 +426,13 @@ board.addEventListener("drop", (event) => {
 });
 
 // Mode switch in the header.
-document.querySelectorAll(".mode-switch button").forEach((button) => button.addEventListener("click", () => {
-  if (ui.mode.value === button.dataset.mode) return;
-  ui.mode.value = button.dataset.mode;
-  ui.mode.dispatchEvent(new Event("change"));
+document.querySelectorAll(".control-bar .mode-switch button").forEach((button) => button.addEventListener("click", () => {
+  if (button.dataset.view) { goTo(button.dataset.view); return; }
+  if (ui.mode.value !== button.dataset.mode) {
+    ui.mode.value = button.dataset.mode;
+    ui.mode.dispatchEvent(new Event("change"));
+  }
+  goTo("board");
 }));
 
 // Note values: a dropdown with a checkbox for each value.
@@ -428,35 +451,142 @@ valuesMenu.querySelector("summary").addEventListener("click", (event) => { if (v
 document.addEventListener("click", (event) => { if (!valuesMenu.contains(event.target)) valuesMenu.open = false; });
 document.addEventListener("keydown", (event) => { if (event.key === "Escape" && valuesMenu.open) { valuesMenu.open = false; valuesMenu.querySelector("summary").focus(); } });
 
-// Home and score board. The address remembers the view, so the browser's
-// Back button moves between them too.
-const views = { home: el("home"), bar: el("board-bar"), board: el("board") };
+// Home, score board and Progress. The address remembers the view, so the
+// browser's Back button moves between them too.
+const VIEWS = ["home", "board", "progress"];
+const views = { home: el("home"), bar: el("board-bar"), board: el("board"), progress: el("progress") };
+const viewFromAddress = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 function showView(name) {
-  const home = name !== "board";
-  views.home.hidden = !home; views.bar.hidden = home; views.board.hidden = home;
-  if (home) {
+  state.view = name;
+  views.home.hidden = name !== "home"; views.bar.hidden = name === "home";
+  views.board.hidden = name !== "board"; views.progress.hidden = name !== "progress";
+  if (name !== "board") {
     // Leaving the board never loses the session: playing pauses, a count-in stops.
     if (state.playing) pauseOrResume().catch(() => {});
-    else if (state.countIn) { audio.stopMetronome(); state.countIn = false; ui["count-in"].hidden = true; ui.pause.textContent = "Resume"; syncControls(); }
+    else if (state.countIn) { audio.stopMetronome(); state.countIn = false; ui["count-in"].hidden = true; ui.pause.textContent = "Resume"; }
+  }
+  if (name === "home") {
     const label = inSongMode() ? "Song Practice" : "Pure Training";
-    document.querySelectorAll(".mode-card").forEach((card) => card.classList.toggle("current", card.dataset.mode === ui.mode.value));
+    document.querySelectorAll(".mode-card").forEach((card) => card.classList.toggle("current", homeVisited && card.dataset.mode === ui.mode.value));
     el("home-resume").hidden = !homeVisited;
     el("home-resume-note").textContent = state.sessionId ? `${label} is paused.` : `Last used: ${label}.`;
-  } else { homeVisited = true; renderer.resize(); } // The canvas measures 0 while hidden.
+  }
+  if (name === "board") { homeVisited = true; renderer.resize(); } // The canvas measures 0 while hidden.
+  if (name === "progress") showProgress();
+  syncControls();
   window.scrollTo(0, 0);
 }
 let homeVisited = false;
 const goTo = (name) => { if (location.hash !== `#${name}`) location.hash = name; else showView(name); };
-window.addEventListener("hashchange", () => showView(location.hash === "#board" ? "board" : "home"));
+window.addEventListener("hashchange", () => showView(viewFromAddress()));
 el("home-button").addEventListener("click", () => goTo("home"));
 el("home-continue").addEventListener("click", () => goTo("board"));
 document.querySelectorAll(".mode-card").forEach((card) => card.addEventListener("click", async () => {
+  if (card.dataset.view) { goTo(card.dataset.view); return; }
   if (ui.mode.value !== card.dataset.mode) {
     if (state.sessionId || state.playing || state.countIn) await stop();
     ui.mode.value = card.dataset.mode;
     ui.mode.dispatchEvent(new Event("change"));
   }
   goTo("board");
+}));
+
+// Welcome: Octave asks for the player's name and greets them by it.
+function showWelcome(justSaved = false) {
+  const name = state.user?.display_name;
+  el("name-form").hidden = Boolean(name);
+  el("greeting").hidden = !name;
+  if (name) {
+    el("greeting-name").textContent = name;
+    el("greeting-hello").textContent = justSaved ? "Nice to meet you" : "Welcome back";
+  }
+}
+el("name-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = el("name-input").value.trim();
+  if (!name) return;
+  try {
+    const user = await ensureUser();
+    state.user = await api(`/api/users/${user.id}`, { method: "PATCH", body: JSON.stringify({ display_name: name }) });
+    showWelcome(true);
+  } catch (error) { el("name-input").setCustomValidity(error.message); el("name-input").reportValidity(); el("name-input").setCustomValidity(""); }
+});
+el("name-change").addEventListener("click", () => {
+  el("name-input").value = state.user?.display_name || "";
+  el("greeting").hidden = true; el("name-form").hidden = false; el("name-input").focus(); el("name-input").select();
+});
+ensureUser().then(() => showWelcome()).catch(() => { el("name-form").hidden = false; });
+
+// Progress: a table with the result of every song and practice.
+const progress = { rows: [], filter: "all", sort: "date", descending: true };
+const MODE_NAMES = { training_general: "Pure Training", training_focus: "Focus training", song_practice: "Song Practice" };
+const HAND_NAMES = { treble: "Right", bass: "Left", grand_stave: "Both" };
+const formatDuration = (seconds) => (seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "—");
+const accuracyClass = (pct) => (pct >= 85 ? "good" : pct >= 60 ? "fair" : "low");
+const SORT_KEYS = {
+  date: (row) => row.started_at, mode: (row) => MODE_NAMES[row.modality] || row.modality, title: (row) => (row.title || "").toLowerCase(),
+  hand: (row) => HAND_NAMES[row.hand_mode] || row.hand_mode, bpm: (row) => row.tempo_bpm ?? -1, time: (row) => row.duration_sec,
+  notes: (row) => row.notes_hit, accuracy: (row) => row.accuracy_pct, precision: (row) => row.precision_jitter_ms,
+};
+
+async function showProgress() {
+  const name = state.user?.display_name;
+  el("progress-title").textContent = name ? `${name}'s progress` : "Your progress";
+  try {
+    const user = await ensureUser();
+    progress.rows = await api(`/api/users/${user.id}/sessions`);
+    el("progress-title").textContent = user.display_name ? `${user.display_name}'s progress` : "Your progress";
+  } catch (error) { progress.rows = []; el("progress-intro").textContent = `Results could not be loaded: ${error.message}`; }
+  renderProgress();
+}
+
+function renderProgress() {
+  const rows = progress.rows.filter((row) => progress.filter === "all" || row.modality === progress.filter);
+  const key = SORT_KEYS[progress.sort];
+  rows.sort((a, b) => { const x = key(a); const y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * (progress.descending ? -1 : 1); });
+  const cell = (text, className = "") => { const td = document.createElement("td"); td.textContent = text; if (className) td.className = className; return td; };
+  el("progress-rows").replaceChildren(...rows.map((row) => {
+    const tr = document.createElement("tr");
+    const date = new Date(row.started_at.endsWith("Z") || row.started_at.includes("+") ? row.started_at : `${row.started_at}Z`);
+    const title = cell(row.title || (row.modality === "song_practice" ? "Song (name not saved)" : "Exercise (not saved)"), row.title ? "title" : "title muted");
+    tr.append(
+      cell(date.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }), "date"),
+      cell(MODE_NAMES[row.modality] || row.modality, `mode ${row.modality}`), title, cell(HAND_NAMES[row.hand_mode] || row.hand_mode),
+      cell(row.tempo_bpm ?? "—", "num"), cell(formatDuration(row.duration_sec), "num"), cell(`${row.notes_hit} / ${row.notes_attempted}`, "num"),
+      cell(`${Math.round(row.accuracy_pct)}%`, `num accuracy ${accuracyClass(row.accuracy_pct)}`),
+      cell(row.precision_jitter_ms ? `±${Math.round(row.precision_jitter_ms)} ms` : "—", "num"),
+    );
+    return tr;
+  }));
+  el("progress-empty").hidden = rows.length > 0;
+  document.querySelector(".progress-table").hidden = rows.length === 0;
+  document.querySelectorAll(".progress-table th").forEach((th) => {
+    const sorted = th.querySelector("button").dataset.sort === progress.sort;
+    th.setAttribute("aria-sort", sorted ? (progress.descending ? "descending" : "ascending") : "none");
+  });
+  // Totals for what is shown.
+  const attempted = rows.reduce((sum, row) => sum + row.notes_attempted, 0);
+  const hit = rows.reduce((sum, row) => sum + row.notes_hit, 0);
+  const timed = rows.filter((row) => row.precision_jitter_ms);
+  const precision = timed.length ? Math.sqrt(timed.reduce((sum, row) => sum + row.precision_jitter_ms ** 2 * row.notes_hit, 0) / Math.max(1, timed.reduce((sum, row) => sum + row.notes_hit, 0))) : 0;
+  const seconds = rows.reduce((sum, row) => sum + row.duration_sec, 0);
+  const songs = rows.filter((row) => row.modality === "song_practice").length;
+  const tile = (label, value) => { const div = document.createElement("div"); const small = document.createElement("small"); small.textContent = label; const strong = document.createElement("strong"); strong.textContent = value; div.append(small, strong); return div; };
+  el("progress-totals").replaceChildren(
+    tile("SESSIONS", rows.length), tile("TIME PRACTISED", seconds >= 3600 ? `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min` : `${Math.round(seconds / 60)} min`),
+    tile("SONG SESSIONS", songs), tile("NOTES ON TIME", `${hit} / ${attempted}`), tile("ACCURACY", attempted ? `${Math.round((100 * hit) / attempted)}%` : "—"),
+    tile("PRECISION", precision ? `±${Math.round(precision)} ms` : "—"),
+  );
+}
+document.querySelectorAll(".progress-filter button").forEach((button) => button.addEventListener("click", () => {
+  progress.filter = button.dataset.filter;
+  document.querySelectorAll(".progress-filter button").forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+  renderProgress();
+}));
+document.querySelectorAll(".progress-table th button").forEach((button) => button.addEventListener("click", () => {
+  if (progress.sort === button.dataset.sort) progress.descending = !progress.descending;
+  else { progress.sort = button.dataset.sort; progress.descending = ["date", "bpm", "time", "notes", "accuracy"].includes(progress.sort); }
+  renderProgress();
 }));
 
 // Metronome on/off, for both modes and at any moment. The choice is remembered.
@@ -474,4 +604,4 @@ ui["opt-scale"].append(...SCALE_NAMES.map((name) => new Option(name.replace(/^([
 fillOctaveChoices();
 loadProcedural();
 syncControls();
-showView(location.hash === "#board" ? "board" : "home");
+showView(viewFromAddress());

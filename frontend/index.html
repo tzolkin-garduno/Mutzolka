@@ -14,23 +14,40 @@
     <div class="home-hero">
       <img class="home-mascot" src="/static/brand/octave_mutzolka_front_welcome.svg" alt="Octave, the Mutzolka octopus, above a piano keyboard">
       <h1 id="home-title"><img class="home-wordmark" src="/static/brand/mutzolka_wordmark.svg" alt="mutzolka"><img class="home-tagline" src="/static/brand/mutzolka_tagline.svg" alt="Flow from sight to sound"></h1>
+      <div class="welcome" aria-live="polite">
+        <form id="name-form" class="name-form" hidden>
+          <label for="name-input">Hi, I'm Octave! What's your name?</label>
+          <div class="name-row"><input id="name-input" type="text" maxlength="40" autocomplete="given-name" placeholder="Write your name" required><button type="submit">Save</button></div>
+        </form>
+        <div id="greeting" class="greeting" hidden>
+          <img class="greeting-octave" src="/static/brand/octave_welcome.svg" alt="Octave waving hello">
+          <div>
+            <p class="greeting-line"><span id="greeting-hello">Welcome</span>, <strong id="greeting-name"></strong>!</p>
+            <button id="name-change" class="text-button" type="button">Not you? Change the name</button>
+          </div>
+        </div>
+      </div>
       <p class="home-intro">Read the notes as they flow past and play them on your piano. Mutzolka listens and tells you how accurate and how precise you were.</p>
     </div>
     <nav class="home-modes" aria-label="Choose a mode">
       <button class="mode-card" type="button" data-mode="training_general">
-        <img src="/static/brand/octave_mutzolka_front_thumbnail.svg" alt="">
+        <img src="/static/brand/octave_pure_training.svg" alt="">
         <span class="mode-card-text"><strong>Pure Training</strong><span>Endless exercises made for your level. Choose the scale, notes, octaves, note values and rests.</span></span>
       </button>
       <button class="mode-card" type="button" data-mode="song_practice">
         <img src="/static/brand/octave_swimming_sequence.gif" alt="">
         <span class="mode-card-text"><strong>Song Practice</strong><span>Play your own scores. Load a PDF, picture or MusicXML file and practise it at any tempo.</span></span>
       </button>
+      <button class="mode-card" type="button" data-view="progress">
+        <img src="/static/brand/octave_progress.svg" alt="">
+        <span class="mode-card-text"><strong>Progress</strong><span>See the results of every song and practice: accuracy, precision, tempo and time.</span></span>
+      </button>
     </nav>
     <p class="home-resume" id="home-resume" hidden><button id="home-continue" type="button">Back to the score board →</button> <span id="home-resume-note"></span></p>
   </section>
   <header class="control-bar" id="board-bar">
     <button class="brand" id="home-button" type="button" title="Home" aria-label="Mutzolka home"><img class="brand-mascot" src="/static/brand/octave_mutzolka_front_thumbnail_transparent.svg" alt=""><img class="brand-wordmark" src="/static/brand/mutzolka_wordmark.svg" alt="mutzolka"><span class="brand-home">⌂ Home</span></button>
-    <div class="mode-switch" role="group" aria-label="Mode"><button type="button" data-mode="training_general">Pure Training</button><button type="button" data-mode="song_practice">Song Practice</button></div>
+    <div class="mode-switch" role="group" aria-label="Mode"><button type="button" data-mode="training_general">Pure Training</button><button type="button" data-mode="song_practice">Song Practice</button><button type="button" data-view="progress">Progress</button></div>
     <select id="mode" hidden aria-hidden="true"><option value="training_general">Pure Training</option><option value="song_practice">Song Practice</option></select>
     <div class="bar-input"><label class="field">Input <select id="source"><option value="midi">🎹 USB MIDI</option><option value="mic" title="Experimental: MIDI is more reliable">🎙 Microphone</option></select></label><button id="microphone-test" type="button">Test microphone</button></div>
   </header>
@@ -75,6 +92,32 @@
       <p id="coach">Start when ready. USB MIDI gives the most reliable feedback.</p>
     </section>
   </main>
+  <section id="progress" class="progress-view" aria-labelledby="progress-title" hidden>
+    <div class="progress-head">
+      <img src="/static/brand/octave_progress.svg" alt="">
+      <div><h2 id="progress-title">Your progress</h2><p id="progress-intro">Every song and practice you have played, newest first.</p></div>
+      <div class="progress-filter mode-switch" role="group" aria-label="Show"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="training_general" aria-pressed="false">Pure Training</button><button type="button" data-filter="song_practice" aria-pressed="false">Song Practice</button></div>
+    </div>
+    <div class="progress-totals" id="progress-totals"></div>
+    <div class="table-wrap">
+      <table class="progress-table">
+        <thead><tr>
+          <th scope="col"><button type="button" data-sort="date">Date</button></th>
+          <th scope="col"><button type="button" data-sort="mode">Mode</button></th>
+          <th scope="col"><button type="button" data-sort="title">Song / exercise</button></th>
+          <th scope="col"><button type="button" data-sort="hand">Hands</button></th>
+          <th scope="col" class="num"><button type="button" data-sort="bpm">BPM</button></th>
+          <th scope="col" class="num"><button type="button" data-sort="time">Time</button></th>
+          <th scope="col" class="num"><button type="button" data-sort="notes">Notes on time</button></th>
+          <th scope="col" class="num"><button type="button" data-sort="accuracy">Accuracy</button></th>
+          <th scope="col" class="num"><button type="button" data-sort="precision" title="Average distance from the beat. Smaller is better.">Precision</button></th>
+        </tr></thead>
+        <tbody id="progress-rows"></tbody>
+      </table>
+    </div>
+    <p class="progress-empty" id="progress-empty" hidden>No results yet. Play a song or a practice and it will appear here.</p>
+    <p class="progress-note">Accuracy is the share of notes played on time. Precision is how far from the beat you played, on average: smaller is better.</p>
+  </section>
   <dialog id="mic-dialog" class="mic-dialog" aria-labelledby="mic-dialog-title">
     <header><h2 id="mic-dialog-title">Microphone test</h2><button id="mic-dialog-close" type="button" aria-label="Close microphone test">✕</button></header>
     <p id="mic-device" class="mic-device">Starting microphone…</p>

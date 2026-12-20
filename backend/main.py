@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .agent.curriculum import baseline_params, evaluate
-from .database import Base, engine, get_db
+from .database import Base, engine, get_db, upgrade_schema
 from .models import PracticeSession, TriagedScore, User
 from .scores import library, omr
 from .seed_scores import index_scores
@@ -31,6 +31,7 @@ from .schemas import (
     TrainingParams,
     UserCreate,
     UserOut,
+    UserUpdate,
 )
 
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
@@ -39,6 +40,7 @@ FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    upgrade_schema()
     index_scores()
     yield
 
@@ -98,6 +100,27 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db)) -> User:
 @app.get("/api/users/{user_id}", response_model=UserOut)
 def get_user(user_id: int, db: Session = Depends(get_db)) -> User:
     return _user_or_404(user_id, db)
+
+
+@app.patch("/api/users/{user_id}", response_model=UserOut)
+def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)) -> User:
+    user = _user_or_404(user_id, db)
+    user.display_name = " ".join(payload.display_name.split()) or None
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@app.get("/api/users/{user_id}/sessions", response_model=list[SessionOut])
+def list_user_sessions(user_id: int, db: Session = Depends(get_db)) -> list[PracticeSession]:
+    """Every session in which at least one note was scored, newest first."""
+    _user_or_404(user_id, db)
+    query = (
+        select(PracticeSession)
+        .where(PracticeSession.user_id == user_id, PracticeSession.notes_attempted > 0)
+        .order_by(PracticeSession.started_at.desc(), PracticeSession.id.desc())
+    )
+    return list(db.scalars(query))
 
 
 @app.post("/api/sessions", response_model=SessionOut, status_code=201)

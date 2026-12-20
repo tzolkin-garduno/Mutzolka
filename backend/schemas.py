@@ -19,6 +19,7 @@ class UserCreate(BaseModel):
 class UserOut(ORMModel):
     id: int
     username: str
+    display_name: str | None = None
     placement_completed: bool
     skill_levels: dict
     total_time_played_sec: int
@@ -26,8 +27,14 @@ class UserOut(ORMModel):
     overall_accuracy_pct: float
 
 
+class UserUpdate(BaseModel):
+    display_name: str = Field(max_length=40)
+
+
 class SessionCreate(BaseModel):
     user_id: int
+    title: str | None = Field(default=None, max_length=255)
+    tempo_bpm: int | None = Field(default=None, ge=1, le=400)
     modality: Literal["training_general", "training_focus", "song_practice"] = "training_general"
     focus_ability: Literal["tempo", "note_reading", "scales", "chords", "grand_stave"] | None = None
     hand_mode: Literal["treble", "bass", "grand_stave"] = "treble"
@@ -55,6 +62,9 @@ class SessionOut(ORMModel):
     user_id: int
     modality: str
     hand_mode: str
+    title: str | None = None
+    tempo_bpm: int | None = None
+    duration_sec: int = 0
     notes_attempted: int
     notes_hit: int
     accuracy_pct: float
