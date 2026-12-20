@@ -37,12 +37,24 @@ make the environment reproducible.
 - Curriculum decisions are deterministic. A local Llama model is optional and may
   propose adjustments only after `curriculum.py` validates them.
 
+## Home and graphic identity
+
+The app opens on a home screen with Octave, the Mutzolka mascot, and a card for
+each mode. The mascot and wordmark in the score board's header lead back home;
+the browser's Back button works too. Leaving the score board pauses a session, it
+does not end it. The images used by the app are copies in `frontend/brand/`; the
+full asset pack and its colours are in `graphic_identity/`.
+
 ## Training options
 
 Scale, number of notes, octaves, notes played together, note values (whole, half,
-quarter, eighth) and rests can each be chosen; anything left unset follows your
+quarter, eighth; a dropdown where several can be ticked) and rests can each be chosen; anything left unset follows your
 level. The BPM slider also works while playing and keeps your place in the music.
 Only the moment a key is pressed is scored, not how long it is held.
+
+The **Metronome** button (next to Tempo, in both modes) turns the beat clicks on or
+off at any moment, also while playing. The four count-in clicks always sound. The
+choice is remembered by the browser.
 
 ## Song Practice
 

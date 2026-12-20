@@ -1,5 +1,7 @@
 export class AudioEngine {
   constructor(onNote, onMicrophoneFrame = () => {}) {
+    this.metronomeOn = true;
+    this.countInLeft = 0;
     this.onNote = onNote;
     this.onMicrophoneFrame = onMicrophoneFrame;
     this.context = null;
@@ -133,9 +135,14 @@ export class AudioEngine {
   /** Convert an audio-clock time to the `performance.now()` clock, in seconds. */
   toClock(audioTime) { return performance.now() / 1000 + audioTime - this.context.currentTime; }
 
-  startMetronome(bpm, onBeat) {
+  /**
+   * The metronome also keeps the session's clock, so it always runs; `metronomeOn`
+   * only decides whether its clicks are heard. The count-in is always heard.
+   */
+  startMetronome(bpm, onBeat, { countIn = 4 } = {}) {
     this.stopMetronome();
     this.getContext();
+    this.countInLeft = countIn;
     this.nextBeat = this.context.currentTime + 0.05;
     this.period = 60 / bpm;
     this.timer = window.setInterval(() => {
@@ -154,6 +161,9 @@ export class AudioEngine {
   }
 
   click(time) {
+    const audible = this.metronomeOn || this.countInLeft > 0;
+    this.countInLeft -= 1;
+    if (!audible) return;
     const oscillator = this.context.createOscillator(); const gain = this.context.createGain();
     oscillator.frequency.value = 2400; gain.gain.setValueAtTime(0.08, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.025);
     oscillator.connect(gain).connect(this.context.destination); oscillator.start(time); oscillator.stop(time + 0.03);

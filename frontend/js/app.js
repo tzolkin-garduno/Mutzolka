@@ -7,7 +7,7 @@ import { SongImport } from "./song_import.js";
 import { TreadmillRenderer } from "./treadmill_renderer.js";
 
 const el = (id) => document.getElementById(id);
-const ui = Object.fromEntries(["mode", "hand-mode", "source", "bpm", "bpm-output", "live-bpm", "difficulty-label", "start", "pause", "stop", "microphone-test", "microphone-result", "treadmill", "count-in", "clef", "key", "meter", "source-status", "score-file", "browse", "drop-zone", "song-status", "time", "accuracy", "precision", "coach", "opt-scale", "opt-count", "opt-octaves", "opt-together", "opt-values", "opt-rests", "opt-summary", "training-options", "song-options", "song-select", "song-load", "song-reproduce", "song-labels"].map((id) => [id, el(id)]));
+const ui = Object.fromEntries(["mode", "hand-mode", "source", "bpm", "bpm-output", "live-bpm", "difficulty-label", "start", "pause", "stop", "microphone-test", "microphone-result", "treadmill", "count-in", "clef", "key", "meter", "source-status", "score-file", "drop-zone", "song-status", "time", "accuracy", "precision", "coach", "opt-scale", "opt-count", "opt-octaves", "opt-together", "opt-values", "opt-rests", "opt-summary", "training-options", "song-options", "song-select", "song-load", "song-reproduce", "song-labels"].map((id) => [id, el(id)]));
 // Octave choices that stay readable on each hand's stave.
 const OCTAVE_CHOICES = { treble: ["3", "4", "5", "3-4", "4-5", "3-5"], bass: ["2", "3", "2-3"], grand_stave: ["2", "3", "4", "2-3", "3-4", "2-4"] };
 const optionControls = [ui["opt-scale"], ui["opt-count"], ui["opt-octaves"], ui["opt-together"], ui["opt-rests"], ...ui["opt-values"].querySelectorAll("input")];
@@ -109,7 +109,7 @@ function changeTempo(bpm) {
   renderer.retime();
 }
 
-/** Start or stop the song's own sound to match the "Reproduce notes" button. */
+/** Start or stop the song's own sound to match the "Hear the song" button. */
 function syncPlayback() {
   player.stop();
   if (state.playing && state.reproduce && state.exercise.song) player.start([...state.exercise.notes, ...state.exercise.guides], currentTime);
@@ -236,10 +236,18 @@ function syncControls() {
   [ui.mode, ui["hand-mode"], ui.source].forEach((control) => { control.disabled = sessionActive || inputTestActive; });
   ui.bpm.disabled = inputTestActive; // Tempo can change while playing.
   optionControls.forEach((control) => { control.disabled = sessionActive || inputTestActive || inSongMode(); });
-  [ui["song-select"], ui["song-load"], ui.browse].forEach((control) => { control.disabled = sessionActive || inputTestActive; });
+  [ui["song-select"], ui["song-load"]].forEach((control) => { control.disabled = sessionActive || inputTestActive; });
   ui["hand-mode"].disabled ||= inSongMode() && Boolean(state.exercise?.song) && !state.exercise.song.twoHands;
   ui["training-options"].hidden = inSongMode();
   ui["song-options"].hidden = !inSongMode();
+  ui["opt-summary"].hidden = inSongMode();
+  const optionsLocked = sessionActive || inputTestActive;
+  el("opt-values-menu").classList.toggle("disabled", optionsLocked);
+  if (optionsLocked) el("opt-values-menu").open = false;
+  document.querySelectorAll(".mode-switch button").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === ui.mode.value));
+    button.disabled = ui.mode.disabled;
+  });
   ui.bpm.min = inSongMode() ? 20 : 40; // Learning a song often starts very slowly.
 }
 
@@ -331,7 +339,7 @@ function showSong(song) {
   renderer.setLabels(ui["song-labels"].value);
   renderer.setExercise(state.exercise); syncExerciseLabels(); updateStats(); syncControls();
   ui["song-status"].textContent = `${song.title} · ${song.measures.length} measures`;
-  ui.coach.textContent = "Start when ready. Turn on Reproduce notes to hear the song while you play.";
+  ui.coach.textContent = "Start when ready. Turn on “Hear the song” to listen to it while you play.";
 }
 
 function showReproduceHint() {
@@ -349,7 +357,13 @@ function loadProcedural() {
   state.exercise = makeExercise({ hand, bpm: state.trainingParams.tempo_bpm, params: state.trainingParams, options }); state.elapsedBeforePause = 0; state.events = []; state.lastEvaluationMeasure = -1;
   renderer.setLabels("alphabetical"); renderer.setExercise(state.exercise); syncExerciseLabels(); updateStats(); ui["song-status"].textContent = `Procedural ${state.exercise.key} exercise`; showOptionSummary(options.together);
 }
-function syncExerciseLabels() { ui.key.textContent = state.exercise.key; ui.meter.textContent = state.exercise.meter; ui.clef.textContent = state.exercise.hand === "bass" ? "𝄢 Bass" : state.exercise.hand === "grand_stave" ? "𝄞 + 𝄢 Grand Stave" : "𝄞 Treble"; ui["live-bpm"].textContent = state.exercise.bpm; ui["bpm-output"].textContent = state.exercise.bpm; ui["difficulty-label"].textContent = `Level ${Math.min(...Object.values(state.trainingParams.skill_levels))} · ±${state.trainingParams.timing_tolerance_ms}ms`; }
+/** Two staves need a taller score than one. */
+function fitStage() {
+  const stage = ui.treadmill.parentElement;
+  const grand = state.exercise?.hand === "grand_stave";
+  if (stage.classList.contains("grand") !== grand) { stage.classList.toggle("grand", grand); renderer.resize(); }
+}
+function syncExerciseLabels() { fitStage(); ui.key.textContent = state.exercise.key; ui.meter.textContent = state.exercise.meter; ui.clef.textContent = state.exercise.hand === "bass" ? "𝄢 Bass" : state.exercise.hand === "grand_stave" ? "𝄞 + 𝄢 Grand Stave" : "𝄞 Treble"; ui["live-bpm"].textContent = state.exercise.bpm; ui["bpm-output"].textContent = state.exercise.bpm; ui["difficulty-label"].textContent = `Level ${Math.min(...Object.values(state.trainingParams.skill_levels))} · ±${state.trainingParams.timing_tolerance_ms}ms`; }
 
 ui.start.addEventListener("click", start); ui.pause.addEventListener("click", pauseOrResume); ui.stop.addEventListener("click", stop); ui["microphone-test"].addEventListener("click", openMicrophoneTest);
 ui.bpm.addEventListener("input", () => {
@@ -370,7 +384,7 @@ ui["song-labels"].addEventListener("change", () => renderer.setLabels(ui["song-l
 ui["song-reproduce"].addEventListener("click", () => {
   state.reproduce = !state.reproduce;
   ui["song-reproduce"].setAttribute("aria-pressed", String(state.reproduce));
-  ui["song-reproduce"].textContent = state.reproduce ? "🔊 Reproduce notes: on" : "🔈 Reproduce notes: off";
+  ui["song-reproduce"].textContent = state.reproduce ? "🔊 On" : "🔈 Off";
   syncPlayback(); showReproduceHint();
 });
 ui.source.addEventListener("change", () => { syncControls(); showReproduceHint(); });
@@ -379,12 +393,85 @@ ui["hand-mode"].addEventListener("change", () => {
   if (inSongMode()) { if (state.exercise?.song) showSong(state.exercise.song); } else if (!state.sessionId) loadProcedural();
 });
 optionControls.forEach((control) => control.addEventListener("change", loadProcedural));
-ui.browse.addEventListener("click", () => ui["score-file"].click());
 ui["score-file"].addEventListener("change", (event) => { const files = [...event.target.files]; event.target.value = ""; songImport.open(files); });
-ui["drop-zone"].addEventListener("dragover", (event) => event.preventDefault());
-ui["drop-zone"].addEventListener("drop", (event) => { event.preventDefault(); if (!ui.browse.disabled) songImport.open([...event.dataTransfer.files]); });
+// Song Practice: a score can be dropped anywhere on the score board.
+const board = el("board");
+const canDrop = (event) => inSongMode() && !ui["song-load"].disabled && event.dataTransfer?.types.includes("Files");
+board.addEventListener("dragover", (event) => { if (!canDrop(event)) return; event.preventDefault(); ui["drop-zone"].hidden = false; });
+board.addEventListener("dragleave", (event) => { if (!board.contains(event.relatedTarget)) ui["drop-zone"].hidden = true; });
+board.addEventListener("drop", (event) => {
+  ui["drop-zone"].hidden = true;
+  if (!canDrop(event)) return;
+  event.preventDefault(); songImport.open([...event.dataTransfer.files]);
+});
+
+// Mode switch in the header.
+document.querySelectorAll(".mode-switch button").forEach((button) => button.addEventListener("click", () => {
+  if (ui.mode.value === button.dataset.mode) return;
+  ui.mode.value = button.dataset.mode;
+  ui.mode.dispatchEvent(new Event("change"));
+}));
+
+// Note values: a dropdown with a checkbox for each value.
+const valuesMenu = el("opt-values-menu");
+const VALUE_NAMES = { 4: "Whole", 2: "Half", 1: "Quarter", 0.5: "Eighth" };
+function showValuesChoice() {
+  const chosen = [...ui["opt-values"].querySelectorAll("input:checked")].map((input) => VALUE_NAMES[input.value]);
+  el("opt-values-text").textContent = chosen.length ? chosen.join(", ") : "Auto (my level)";
+}
+ui["opt-values"].addEventListener("change", showValuesChoice);
+el("opt-values-clear").addEventListener("click", () => {
+  ui["opt-values"].querySelectorAll("input:checked").forEach((input) => { input.checked = false; });
+  showValuesChoice(); loadProcedural();
+});
+valuesMenu.querySelector("summary").addEventListener("click", (event) => { if (valuesMenu.classList.contains("disabled")) event.preventDefault(); });
+document.addEventListener("click", (event) => { if (!valuesMenu.contains(event.target)) valuesMenu.open = false; });
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && valuesMenu.open) { valuesMenu.open = false; valuesMenu.querySelector("summary").focus(); } });
+
+// Home and score board. The address remembers the view, so the browser's
+// Back button moves between them too.
+const views = { home: el("home"), bar: el("board-bar"), board: el("board") };
+function showView(name) {
+  const home = name !== "board";
+  views.home.hidden = !home; views.bar.hidden = home; views.board.hidden = home;
+  if (home) {
+    // Leaving the board never loses the session: playing pauses, a count-in stops.
+    if (state.playing) pauseOrResume().catch(() => {});
+    else if (state.countIn) { audio.stopMetronome(); state.countIn = false; ui["count-in"].hidden = true; ui.pause.textContent = "Resume"; syncControls(); }
+    const label = inSongMode() ? "Song Practice" : "Pure Training";
+    document.querySelectorAll(".mode-card").forEach((card) => card.classList.toggle("current", card.dataset.mode === ui.mode.value));
+    el("home-resume").hidden = !homeVisited;
+    el("home-resume-note").textContent = state.sessionId ? `${label} is paused.` : `Last used: ${label}.`;
+  } else { homeVisited = true; renderer.resize(); } // The canvas measures 0 while hidden.
+  window.scrollTo(0, 0);
+}
+let homeVisited = false;
+const goTo = (name) => { if (location.hash !== `#${name}`) location.hash = name; else showView(name); };
+window.addEventListener("hashchange", () => showView(location.hash === "#board" ? "board" : "home"));
+el("home-button").addEventListener("click", () => goTo("home"));
+el("home-continue").addEventListener("click", () => goTo("board"));
+document.querySelectorAll(".mode-card").forEach((card) => card.addEventListener("click", async () => {
+  if (ui.mode.value !== card.dataset.mode) {
+    if (state.sessionId || state.playing || state.countIn) await stop();
+    ui.mode.value = card.dataset.mode;
+    ui.mode.dispatchEvent(new Event("change"));
+  }
+  goTo("board");
+}));
+
+// Metronome on/off, for both modes and at any moment. The choice is remembered.
+function setMetronome(on) {
+  audio.metronomeOn = on;
+  el("metronome").setAttribute("aria-pressed", String(on));
+  el("metronome").textContent = on ? "🥁 On" : "🔇 Off";
+  try { localStorage.setItem("mutzolka.metronome", on ? "on" : "off"); } catch { /* Private mode: not remembered. */ }
+}
+el("metronome").addEventListener("click", () => setMetronome(!audio.metronomeOn));
+setMetronome((() => { try { return localStorage.getItem("mutzolka.metronome") !== "off"; } catch { return true; } })());
 
 window.addEventListener("beforeunload", () => { audio.stopMicrophone(); flushEvents(); if (state.sessionId) navigator.sendBeacon(`/api/sessions/${state.sessionId}/complete`); });
 ui["opt-scale"].append(...SCALE_NAMES.map((name) => new Option(name.replace(/^([A-G])b/, "$1♭"), name)));
 fillOctaveChoices();
 loadProcedural();
+syncControls();
+showView(location.hash === "#board" ? "board" : "home");

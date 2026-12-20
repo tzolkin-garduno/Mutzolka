@@ -9,10 +9,10 @@ const TREBLE_BOTTOM = 30; // E4
 const BASS_BOTTOM = 18; // G2
 const colors = { upcoming: "#f5f0ff", hit: "#34d399", drift: "#fbbf24", miss: "#f87171", guide: "#7d6a9c" };
 const BACKGROUND = "#231938";
-const STAFF_STEP = 12; // pixels between a line and the next space
+const STAFF_STEP = 9; // pixels between a line and the next space
 const MIDDLE_LINE = 4; // staff steps above the bottom line
-const SCROLL_SPEED = 150; // pixels per second
-const MAX_SCROLL_SPEED = 320;
+const SCROLL_SPEED = 125; // pixels per second
+const MAX_SCROLL_SPEED = 270;
 
 export class TreadmillRenderer {
   constructor(canvas) {
